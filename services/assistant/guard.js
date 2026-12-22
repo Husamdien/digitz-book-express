@@ -7,10 +7,11 @@
 //   - Quran text written out by the model is replaced by its reference;
 //   - words the model presents as a verse but are not in the Quran are removed;
 //   - a link that did not come from this request's web search is removed.
-const { spell, suraNumber, findPassage, checkRef } = require("./quran");
+const { spell, suraNumber, findPassage, isRepeated, checkRef } = require("./quran");
 
 const MIN_WORDS = 5; // shorter runs are ordinary speech
 const MIN_LETTERS = 15;
+const FORMULA_WORDS = 8; // a repeated run this short stays as written
 
 const D = "[0-9٠-٩]";
 const WORDS = {
@@ -29,6 +30,28 @@ const WORDS = {
 // Arabic letters and their marks.
 const ARABIC_WORD = /[\u0610-\u061A\u0620-\u065F\u0670-\u06D3\u06D6-\u06ED]+/g;
 
+// Arabic letters that may carry vowel marks, so قَالَ matches قال.
+const marked = (word) => [...word].join("[\\u064B-\\u065F\\u0670]*") + "[\\u064B-\\u065F\\u0670]*";
+const either = (...words) => `(?:${words.map(marked).join("|")})`;
+const WHO = either("الله", "ربنا", "ربكم", "تعالى", "سبحانه", "وتعالى", "عز", "وجل");
+
+// "Allah says", in the ways a model writes it. قوله alone is not enough: it is
+// also said of the Prophet and of authors.
+const CLAIM = [
+  `[وف]?${either("قال", "يقول")}(?:\\s+${WHO})+[^:\\n«"“„'‘(\\[0-9٠-٩]{0,40}?`,
+  `${either("قوله")}(?:\\s+${either("تعالى", "سبحانه", "عز")})(?:\\s+${either("وتعالى", "وجل")})?`,
+  `(?:Allah|the Quran|the verse)\\s+(?:says|states|said)(?:\\s+in[^:\\n"“'‘]{0,30})?`,
+].join("|");
+
+const QUOTE = `«([^»]+)»|"([^"]{1,600})"|“([^”]+)”|„([^“”]+)[“”]`;
+// These mark a quotation only after a claim: they have other uses.
+const WEAK_QUOTE = `'([^'\\n]+)'|‘([^’\\n]+)’|\\(([^()\\n0-9]+)\\)`;
+
+const CLAIMED_QUOTE = new RegExp(`((?:${CLAIM})\\s*[:：،,]?\\s*)(?:${QUOTE}|${WEAK_QUOTE})`, "gi");
+const CLAIMED_BARE = new RegExp(`((?:${CLAIM})\\s*[:：]\\s*)([^\\n.؟?!«"“„\\[(]+)`, "gi");
+const PLAIN_QUOTE = new RegExp(QUOTE, "g");
+const ENDS_WITH_CLAIM = new RegExp(`(?:${CLAIM})\\s*[:：،,]?\\s*$`, "i");
+
 // Replaces runs of Quran words written outside any quotation marks.
 const replaceCopiedText = (text, addRef) => {
   const words = [...text.matchAll(ARABIC_WORD)];
@@ -46,8 +69,13 @@ const replaceCopiedText = (text, addRef) => {
     let adjacent = true;
     for (let k = i + 1; k <= end; k++) adjacent &&= joined(k);
     if (!adjacent || !passage(i, end)) continue;
-    if (spell(text.slice(...span(i, end))).replace(/\s/g, "").length < MIN_LETTERS) continue;
     while (end + 1 < words.length && joined(end + 1) && passage(i, end + 1)) end++;
+    const run = text.slice(...span(i, end));
+    if (spell(run).replace(/\s/g, "").length < MIN_LETTERS) continue;
+    if (end - i < FORMULA_WORDS && isRepeated(run)) {
+      i = end;
+      continue;
+    }
     spans.push([...span(i, end), passage(i, end)]);
     i = end;
   }
@@ -71,8 +99,30 @@ exports.createGuard = ({ locale = "ar", allowedUrls = new Set() } = {}) => {
     removed += 1;
     return note;
   };
+  // What stands after "Allah says" is a verse from our data, or it is not shown
+  // as one.
+  const claimed = (claim, words) => {
+    const ref = findPassage(words);
+    if (ref && (words.match(ARABIC_WORD) || []).length >= 2) return `${claim}${addRef(ref)}`;
+    return words.match(ARABIC_WORD)
+      ? `${claim}${reject(say.notQuran)}`
+      : `${claim}${words} ${reject(say.paraphrase)}`;
+  };
+
   const check = (input) => {
-    let text = String(input);
+    // Links first: only pages the search really returned. Kept links are set
+    // aside so nothing below changes them.
+    const links = [];
+    const keep = (label, url) => `\u0000${links.push([label, url]) - 1}\u0000`;
+    let text = String(input).replace(/\[([^\]\n]*)\]\((https?:[^\s)]+)\)/g, (all, label, url) =>
+      allowedUrls.has(url) ? keep(label, url) : label,
+    );
+    text = text.replace(/https?:\/\/[^\s)\]»"<]+/g, (url) => {
+      const bare = url.replace(/[.,،؛;:]+$/, "");
+      return (allowedUrls.has(bare) ? keep("", bare) : "") + url.slice(bare.length);
+    });
+    // The reader sees no markdown, so it must not hide a quotation from the check.
+    text = text.replace(/\*+|__|`/g, "").replace(/^[ \t]*>[ \t]?/gm, "");
 
     // ﴿…﴾ and {…} mean "this is Quran".
     text = text.replace(/﴿([^﴾]*)﴾?|\{([^}]*)\}/g, (all, a, b) => {
@@ -80,36 +130,34 @@ exports.createGuard = ({ locale = "ar", allowedUrls = new Set() } = {}) => {
       return ref ? addRef(ref) : reject(say.notQuran);
     });
 
-    // Quoted words: a verse becomes its reference. After "Allah says" a quote
-    // that is not in the Quran loses its quotation marks.
-    text = text.replace(
-      /((?:قال(?:\s+الله)?\s+تعالى|يقول(?:\s+الله)?\s+تعالى|قال\s+الله|يقول\s+الله|في\s+قوله(?:\s+تعالى)?|(?:Allah|the Quran|the verse)\s+(?:says|states))\s*[:،,]?\s*)?(?:«([^»]+)»|"([^"\n]+)"|“([^”]+)”)/gi,
-      (all, claim, a, b, c) => {
-        const words = a ?? b ?? c;
-        const arabic = (words.match(ARABIC_WORD) || []).length;
-        const ref = arabic >= 2 && (claim || arabic >= 3) ? findPassage(words) : null;
-        if (ref) return `${claim || ""}${addRef(ref)}`;
-        if (!claim) return all;
-        return arabic ? `${claim}${reject(say.notQuran)}` : `${claim}${words} ${reject(say.paraphrase)}`;
-      },
+    text = text.replace(CLAIMED_QUOTE, (all, claim, ...quoted) =>
+      claimed(claim, quoted.slice(0, 7).find((q) => q !== undefined)),
     );
-
-    // Links: only pages the search really returned. Kept links are set aside so
-    // nothing below changes them.
-    const links = [];
-    const keep = (label, url) => `\u0000${links.push([label, url]) - 1}\u0000`;
-    text = text.replace(/\[([^\]\n]*)\]\((https?:[^\s)]+)\)/g, (all, label, url) =>
-      allowedUrls.has(url) ? keep(label, url) : label,
-    );
-    text = text.replace(/https?:\/\/[^\s)\]»"<]+/g, (url) => {
-      const bare = url.replace(/[.,،؛;:]+$/, "");
-      return (allowedUrls.has(bare) ? keep("", bare) : "") + url.slice(bare.length);
+    text = text.replace(CLAIMED_BARE, (all, claim, words) => {
+      // A reference, or a short remark, is not a quotation.
+      if (/[0-9٠-٩]:|\[\[/.test(words) || words.trim().split(/\s+/).length < 3) return all;
+      return claimed(claim, words.trim());
+    });
+    // Other quotations: a verse becomes its reference.
+    text = text.replace(PLAIN_QUOTE, (all, ...quoted) => {
+      const words = quoted.slice(0, 4).find((q) => q !== undefined);
+      const ref = (words.match(ARABIC_WORD) || []).length >= 3 ? findPassage(words) : null;
+      return ref ? addRef(ref) : all;
     });
 
-    // References by number: 2:255, [2:255], (16:8-10), [[2:255]].
+    // References by number: [2:255], (16:8-10), or after سورة, آية, Quran or a
+    // sura's name. A time or a ratio stays as written.
     text = text.replace(
       new RegExp(`(\\[\\[|\\[|\\()?(?<!${D}|:)(${D}{1,3}):(${D}{1,3})(?:\\s*[-–]\\s*(${D}{1,3}))?(?!${D}|:)(\\]\\]|\\]|\\))?`, "g"),
-      (all, open = "", sura, from, to, close = "") => {
+      (all, open = "", sura, from, to, close = "", offset, whole) => {
+        const before = whole.slice(Math.max(0, offset - 40), offset);
+        const meant =
+          open ||
+          /[\[(][0-9٠-٩:\s،,؛;و–-]*$/.test(before) ||
+          /\]\]\s*[،,و]?\s*$/.test(before) ||
+          /(?:سورة(?:\s+\S+)?|[اآ]ي[ةه]|Quran|verses?|surah?)\s*[:،]?\s*$/i.test(before) ||
+          suraNumber.has(spell(before.trim().split(/\s+/).pop() || ""));
+        if (!meant) return all;
         const ref = checkRef(sura, from, to);
         const result = ref ? addRef(ref) : reject(say.badRef);
         // Brackets around the reference go; a bracket of the sentence stays.
@@ -150,17 +198,33 @@ exports.createGuard = ({ locale = "ar", allowedUrls = new Set() } = {}) => {
 // Gathers the stream into lines, so no half-checked quotation is ever sent.
 exports.createLineBuffer = (send) => {
   let held = "";
-  const openQuote = (text) =>
-    (text.split("﴿").length > text.split("﴾").length) ||
-    (text.split("«").length > text.split("»").length) ||
-    (text.split("{").length > text.split("}").length);
+  const count = (text, mark) => text.split(mark).length - 1;
+  // Must these lines wait for the next one?
+  const unfinished = (text) => {
+    const open =
+      count(text, "﴿") > count(text, "﴾") ||
+      count(text, "«") > count(text, "»") ||
+      count(text, "{") > count(text, "}") ||
+      count(text, "“") + count(text, "„") > count(text, "”") + (count(text, "„") ? count(text, "“") : 0) ||
+      count(text, '"') % 2 === 1;
+    const end = text.replace(/[\s*_>]+$/, "");
+    const words = end.slice(end.lastIndexOf("\n") + 1).match(ARABIC_WORD) || [];
+    return (
+      open ||
+      ENDS_WITH_CLAIM.test(end.replace(/\*/g, "")) ||
+      // A verse that runs on to the next line.
+      (/[\u0621-\u065F\u0670-\u06ED]$/.test(end) && words.length >= 3 && Boolean(findPassage(words.slice(-3).join(" "))))
+    );
+  };
 
   return {
     push(part) {
       held += part;
       let at = held.lastIndexOf("\n");
       // A quotation that runs over several lines is held until it closes.
-      while (at >= 0 && openQuote(held.slice(0, at + 1)) && at < 2000) at = held.lastIndexOf("\n", at - 1);
+      while (at >= 0 && at < 2000 && unfinished(held.slice(0, at + 1))) {
+        at = at ? held.lastIndexOf("\n", at - 1) : -1;
+      }
       if (at < 0) return;
       send(held.slice(0, at + 1));
       held = held.slice(at + 1);

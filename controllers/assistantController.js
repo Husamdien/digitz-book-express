@@ -30,7 +30,17 @@ exports.getStatus = (req, res) => {
   res.json({ connected: Boolean(getConfig().apiKey) });
 };
 
+// A form on another website can post to us without asking the browser first;
+// JSON cannot. CORS_ORIGINS, when set, also limits which sites may ask.
+const fromElsewhere = (req) => {
+  const allowed = (process.env.CORS_ORIGINS || "").split(",").filter(Boolean);
+  const origin = req.get("origin");
+  return Boolean(origin) && allowed.length > 0 && !allowed.includes("*") && !allowed.includes(origin);
+};
+
 exports.postQuestion = async (req, res) => {
+  if (!req.is("application/json")) return res.status(415).json({ error: "bad_request" });
+  if (fromElsewhere(req)) return res.status(403).json({ error: "bad_request" });
   const config = getConfig();
   if (!config.apiKey) return res.status(503).json({ error: "not_connected" });
 

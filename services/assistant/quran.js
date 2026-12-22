@@ -84,6 +84,12 @@ const findPassage = (text) => {
   return null;
 };
 
+// A formula such as إن الله على كل شيء قدير stands in several places.
+const isRepeated = (text) => {
+  const wanted = skeleton(text);
+  return indexes.some(({ letters }) => letters.indexOf(wanted) !== letters.lastIndexOf(wanted));
+};
+
 const toNumber = (digits) =>
   Number(String(digits).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
@@ -144,6 +150,7 @@ module.exports = {
   skeleton,
   suraNumber,
   findPassage,
+  isRepeated,
   checkRef,
   getVerses,
   searchWords,

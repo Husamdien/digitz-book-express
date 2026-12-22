@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
 const quran = require("../services/assistant/quran.js");
-const { createGuard } = require("../services/assistant/guard.js");
+const { createGuard, createLineBuffer } = require("../services/assistant/guard.js");
 
 let passed = 0;
 const failed = [];
@@ -32,7 +32,7 @@ const check = (text, options) => {
 const verse = quran.getVerses(["2:255"]).verses[0].text;
 
 await test("references: valid kept, impossible removed", () => {
-  const result = check("انظر [2:255] و(16:8-10) و[200:1] و 2:999");
+  const result = check("انظر [2:255] و(16:8-10) و[200:1] وفي الآية 2:999");
   assert.deepEqual(result.refs, ["2:255", "16:8-10"]);
   assert.equal(result.removed, 2);
   assert.doesNotMatch(result.text, /200:1|2:999/);
@@ -105,6 +105,46 @@ await test("the system prompt: Allah in English, never the other word", async ()
   assert.equal(english.match(/\bGod\b/g).length, 1); // that one rule
   const arabic = readFileSync(`${root}/services/assistant/system-prompt.ar.md`, "utf8");
   assert.match(arabic, /Allah دائمًا ولا تكتب God/);
+});
+
+await test("invented words after 'Allah says', however written", () => {
+  const x = "إن الله مع المستعجلين دائما";
+  const forms = [
+    `قال تعالى: **«${x}»**`, `**قال تعالى**: «${x}»`, `قَالَ تَعَالَى: «${x}»`,
+    `قال سبحانه وتعالى: «${x}»`, `قال عز وجل: «${x}»`, `يقول تعالى في سورة البقرة: «${x}»`,
+    `قال تعالى: '${x}'`, `قال تعالى: ‘${x}’`, `قال تعالى: „${x}“`, `قال تعالى: (${x})`,
+    `قال الله تعالى: ${x}`, `قال تعالى:\n> ${x}`, `قال تعالى:\n«${x}»`, `في قوله تعالى: "${x}"`,
+  ];
+  for (const form of forms) assert.doesNotMatch(check(form).text, /المستعجلين/, form);
+  for (const form of [
+    'Allah says in the Quran: "Indeed God is with the hasty"',
+    'Allah said, "Indeed God is with the hasty"',
+    "Allah says: 'Indeed God is with the hasty'",
+    'Allah says:\n"Indeed God is with the hasty"',
+  ]) assert.match(check(form, { locale: "en" }).text, /not the verse/, form);
+});
+
+await test("streamed line by line, the check still sees the whole quotation", () => {
+  const stream = (...parts) => {
+    const guard = createGuard();
+    let out = "";
+    const buffer = createLineBuffer((text) => (out += guard.check(text)));
+    parts.forEach((part) => buffer.push(part));
+    buffer.flush();
+    return out;
+  };
+  assert.doesNotMatch(stream("قال تعالى:\n", "«إن الله مع المستعجلين دائما»\n"), /المستعجلين/);
+  assert.doesNotMatch(stream('قال تعالى: "إن الله مع\n', 'المستعجلين دائما"\n'), /المستعجلين/);
+  assert.equal(stream("يا أيها الذين آمنوا استعينوا\n", "بالصبر والصلاة إن الله مع الصابرين\n"), "[[2:153]]\n");
+});
+
+await test("times, ratios, other books, hadith and formulas stay as written", () => {
+  for (const text of [
+    "الساعة 10:30 مساءً", "the ratio 3:1", "John 3:16 says so",
+    "وذلك في قوله: «إنما الأعمال بالنيات»", "إن الله على كل شيء قدير",
+    "قال الله تعالى في [[2:45]] ما يدل على ذلك",
+  ]) assert.equal(check(text).text, text, text);
+  assert.deepEqual(check("سورة البقرة 2:45 و [2:153، 2:45]").refs.sort(), ["2:153", "2:45"]);
 });
 
 // ---- The route, with a fake provider ----
@@ -321,6 +361,24 @@ try {
     const long = Array.from({ length: 21 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `turn ${i}` }));
     await api.ask("", { messages: long });
     assert.equal(seen[0].body.messages.length, 9); // the prompt and eight turns
+  });
+
+  await test("a form from another website is refused", async () => {
+    reset();
+    const response = await fetch(api.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "messages[0][role]=user&messages[0][content]=hi",
+    });
+    assert.equal(response.status, 415);
+    assert.equal(seen.length, 0);
+    const strict = await startApi({ ...base, CORS_ORIGINS: "https://rusul.example" });
+    const other = await fetch(strict.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://elsewhere.example" },
+      body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }),
+    });
+    assert.equal(other.status, 403);
   });
 
   await test("request limit per reader", async () => {
