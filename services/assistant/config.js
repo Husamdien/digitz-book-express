@@ -12,7 +12,7 @@ exports.getConfig = () => ({
   baseUrl: (process.env.AI_BASE_URL || "https://api.melious.ai/v1").replace(/\/+$/, ""),
   apiKey: process.env.AI_API_KEY || "",
   // Why these two: docs/MODEL-ADVICE.md.
-  model: process.env.AI_MODEL || "glm-5.3",
+  model: process.env.AI_MODEL || "gemma-4-31b",
   fallbackModel: process.env.AI_FALLBACK_MODEL || "qwen3.5-397b-a17b",
   // "none" switches reasoning off. Empty sends nothing.
   reasoningEffort: process.env.AI_REASONING_EFFORT ?? "none",
