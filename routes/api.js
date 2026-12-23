@@ -8,7 +8,7 @@ const {
   getScraper,
   getRoots,
   getMaqayis,
-} = require("../controllers/QuranController");
+} = require("../controllers/quranController");
 const { getStatus, postQuestion } = require("../controllers/assistantController");
 //
 router.get("/api/quran-model", getQuranModel);
