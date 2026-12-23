@@ -6,6 +6,9 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { promisify } = require("node:util");
+// Here too, and by its full path: the account command must find USERS_FILE as the
+// server does, from whatever folder it is run.
+require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 
 const scrypt = promisify(crypto.scrypt);
 const COST = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
