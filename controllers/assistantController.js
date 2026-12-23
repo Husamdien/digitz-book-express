@@ -21,11 +21,6 @@ const readMessages = (body, config) => {
   }));
 };
 
-const readerOf = (req, config) => {
-  const forwarded = config.trustProxy && req.get("x-forwarded-for");
-  return forwarded ? forwarded.split(",").pop().trim() : req.socket.remoteAddress;
-};
-
 exports.getStatus = (req, res) => {
   res.json({ connected: Boolean(getConfig().apiKey) });
 };
@@ -49,7 +44,7 @@ exports.postQuestion = async (req, res) => {
   if (messages.some((m) => m.role === "user" && m.content.length > config.maxQuestionChars)) {
     return res.status(400).json({ error: "too_long", limit: config.maxQuestionChars });
   }
-  if (!takeRequest(readerOf(req, config), config)) {
+  if (!takeRequest(req.userEmail, config)) {
     return res.status(429).json({ error: "rate_limited" });
   }
 

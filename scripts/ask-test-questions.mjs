@@ -1,8 +1,17 @@
 // Asks the running assistant ten questions and writes the answers to a file, for
 // a person to judge. Each question costs a few requests at the provider.
 //   npm start                         (with AI_API_KEY in .env)
+//   It asks as the first account of users.json (npm run user -- add <email>).
 //   node scripts/ask-test-questions.mjs [API address] [output file]
 import { writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+const { listUsers, tokenFor } = createRequire(import.meta.url)("../services/auth.js");
+const token = tokenFor(listUsers()[0]);
+if (!token) {
+  console.log("Make an account first: npm run user -- add <email>");
+  process.exit(1);
+}
 
 const api = process.argv[2] || "http://localhost:3000/api/assistant";
 const output = process.argv[3] || "test-answers.md";
@@ -27,7 +36,7 @@ for (const [i, [question, expected]] of questions.entries()) {
   const locale = /[a-z]{4}/i.test(question) ? "en" : "ar";
   const response = await fetch(api, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({ messages: [{ role: "user", content: question }], locale }),
   });
   const raw = await response.text();

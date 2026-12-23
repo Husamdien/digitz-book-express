@@ -24,6 +24,4 @@ exports.getConfig = () => ({
   timeoutMs: number("AI_TIMEOUT_MS", 90000),
   perReaderPerHour: number("AI_LIMIT_PER_READER_PER_HOUR", 20),
   perDay: number("AI_LIMIT_PER_DAY", 500),
-  // Set to 1 only behind a proxy you run, to tell readers apart by its header.
-  trustProxy: process.env.AI_TRUST_PROXY === "1",
 });
