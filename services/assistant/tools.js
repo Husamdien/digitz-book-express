@@ -83,7 +83,10 @@ exports.createToolbox = (config, signal) => {
       if (!Object.hasOwn(run, name)) return { error: "Unknown tool." };
       try {
         return await run[name](JSON.parse(argumentsJson || "{}") || {});
-      } catch {
+      } catch (error) {
+        // The reason only, never the question or the key.
+        const reason = error.response?.data?.message || error.code || error.message;
+        console.error(`Assistant: ${name} failed: ${String(reason).slice(0, 200)}`);
         return { error: "The tool failed. Say so if the answer depends on it." };
       }
     },

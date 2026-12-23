@@ -41,6 +41,14 @@ await test("references: valid kept, impossible removed", () => {
   assert.doesNotMatch(result.text, /200:1|2:999/);
 });
 
+await test("references: a list in one pair of brackets", () => {
+  const list = check("Allah prescribed mercy [6:12, 6:54], and [6:154, 7:52, 7:203].", { locale: "en" });
+  assert.equal(list.text, "Allah prescribed mercy ([[6:12]], [[6:54]]), and ([[6:154]], [[7:52]], [[7:203]]).");
+  assert.equal(check("[[6:12]], [[6:54]]").text, "[[6:12]], [[6:54]]");
+  assert.equal(check("[[6:12, 6:54]]").text, "([[6:12]], [[6:54]])");
+  assert.equal(check("[[[6:12]], [[6:54]]]").text, "([[6:12]], [[6:54]])");
+});
+
 await test("references: by sura name and Arabic digits", () => {
   const result = check("(البقرة: 153) و [٢:٤٥]");
   assert.deepEqual(result.refs.sort(), ["2:153", "2:45"]);
