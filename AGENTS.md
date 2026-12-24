@@ -30,3 +30,20 @@ Reading is open. `POST /api/assistant` needs a login; there is no sign-up.
 - On the server, set `USERS_FILE` in `.env` to a path outside this folder.
   `deploy.sh` packs the whole folder, so a local `users.json` or `.env` would
   overwrite the server's.
+
+## Roots
+
+`storage/deliverables/roots.json` says which root each word of the Quran has. It
+is an index of words, not the text. `services/roots.js` reads it; the app gets it
+from `GET /api/roots`.
+
+- `words`: spellings without vowels, each under one root only. `forms`: vowelled
+  words that belong to another root than their spelling. `kind`: `particle`,
+  `name` or `letters` for what is not a root.
+- After a change run `npm run check:roots` (also part of `npm test`). Every word of
+  both text files must have one entry.
+- Corrected in December 2026 against published counts for 1,651 roots: 1,602 are
+  equal. The others are choices of ours: الناس under نوس, الملائكة under ألك, السنة
+  under سنه as in Ibn Faris, names apart from roots (عاد, مدين).
+- Seven words need their context and stay with the likelier root: أسرى (17:1),
+  أهلك (20:132), عاد (2:173, 6:145, 16:115), ابن (40:36, 66:11).

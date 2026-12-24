@@ -36,15 +36,29 @@ exports.getMaqayis = (req, res) => {
   res.json(findEntry(req.params.root));
 };
 
-exports.getScraper = async (req, res) => {
-  console.log("Scraper called");
-  const word = req.params.word;
-  try {
+// What the dictionary site answered. Its entries hardly change, and it is not
+// ours: ask it once for a word, not once for every reader.
+const answers = new Map();
+const MAX_ANSWERS = 2000;
+const askDictionaries = (word) => {
+  if (!answers.has(word)) {
+    if (answers.size >= MAX_ANSWERS) answers.delete(answers.keys().next().value);
     const url = process.env.SCRAPE_URL_FORMAT.replace("{word}", encodeURIComponent(word));
-    const data = await scrapeWebsite(url);
-    res.json(data);
+    const answer = scrapeWebsite(url);
+    answers.set(word, answer);
+    answer.catch(() => answers.delete(word));
+  }
+  return answers.get(word);
+};
+
+exports.getScraper = async (req, res) => {
+  const word = String(req.params.word).trim();
+  // One Arabic word: this is not a way to send anything else to that site.
+  if (!/^[\u0600-\u06FF]{1,30}$/.test(word)) return res.status(400).json({ error: "bad_request" });
+  try {
+    res.json(await askDictionaries(word));
   } catch (error) {
-    console.log(error);
+    console.error("Dictionary site failed:", error.code || error.message);
     res.status(500).json({ error: "Error fetching the website" });
   }
 };

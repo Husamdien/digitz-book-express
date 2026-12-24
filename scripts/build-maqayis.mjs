@@ -104,7 +104,7 @@ const ALIASES = { قرأ: "قري", درأ: "درى", ظمأ: "ظما", سدي: 
 const PARTICLES = ["إلى", "ألا", "إلا", "على", "بلى", "حتى", "كلا", "سوى"]
 
 // The entry has only a rare sense, far from the Quran's use of the root.
-const OTHER_SENSE = ["شيأ"]
+const OTHER_SENSE = ["شيأ", "حوش", "كين"]
 
 const find = (root) => {
   if (root.length < 3 || [...PARTICLES, ...OTHER_SENSE].includes(root)) return null
@@ -129,12 +129,13 @@ const find = (root) => {
   return null
 }
 
-const quranRoots = JSON.parse(readFileSync(storage("deliverables/roots.json"), "utf8")).map((r) => r.root)
+const quranRoots = JSON.parse(readFileSync(storage("deliverables/roots.json"), "utf8"))
 const counts = {}
 const roots = {}
 const none = []
-for (const root of quranRoots) {
-  const [item, how] = find(root) ?? []
+for (const { root, kind } of quranRoots) {
+  // A particle has no root, whatever letters it shares with one.
+  const [item, how] = (kind === "particle" || kind === "letters" ? null : find(root)) ?? []
   counts[how ?? "none"] = (counts[how ?? "none"] ?? 0) + 1
   roots[root] = item?.root ?? null
   if (!item) none.push(root)

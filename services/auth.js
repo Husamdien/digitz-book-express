@@ -15,6 +15,7 @@ const COST = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const DAY = 24 * 60 * 60 * 1000;
 const TOKEN_LIFE = 30 * DAY;
 const MIN_PASSWORD = 12;
+exports.MIN_PASSWORD = MIN_PASSWORD;
 
 const file = () => process.env.USERS_FILE || path.join(__dirname, "..", "users.json");
 const normal = (email) => String(email || "").trim().toLowerCase();
