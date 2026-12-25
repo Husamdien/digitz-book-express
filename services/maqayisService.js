@@ -40,6 +40,15 @@ const CONTINUE_AT = {
   معي: "والثانية: معى البطن",
   ثبي: "وأما الثبة فالعصبة",
   كلل: "فأما كل فهو اسم موضوع للإحاطة",
+  نوأ: "وبالهمز كلمة تدل على النهوض",
+  وكأ: "ومن الباب توكأت",
+  طفأ: "فإذا همزت كان في معنى آخر",
+  صبأ: "يقال: صبأ من دين",
+  فتأ: "يقال ما فتئت",
+  نسأ: "وإذا همز تغير المعنى",
+  ردأ: "والكلمة الأخرى أردأت",
+  جفأ: "والجفاء: ما نفاه السيل",
+  ملأ: "وإذا همز دل على المساواة",
 };
 
 // Whole sentences up to the first line of poetry or gap in the book.
@@ -85,3 +94,7 @@ exports.findEntry = (root) => {
   const text = entries[heading];
   return { root, heading, summary: summarize(root, text), text, title, author, edition };
 };
+
+// The book has an entry with these letters, but for a rare sense that the Quran does not
+// use. Not the same as having none: the reader is told which it is.
+exports.hasOtherSense = (root) => load().otherSense.includes(root);
