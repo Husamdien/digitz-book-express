@@ -3,6 +3,7 @@
 const { getConfig } = require("../services/assistant/config");
 const { takeRequest } = require("../services/assistant/limits");
 const { answer } = require("../services/assistant/answer");
+const { fromElsewhere } = require("../services/requestOrigin");
 
 const MAX_ANSWER_CHARS = 6000; // of an earlier answer sent back as history
 
@@ -23,14 +24,6 @@ const readMessages = (body, config) => {
 
 exports.getStatus = (req, res) => {
   res.json({ connected: Boolean(getConfig().apiKey) });
-};
-
-// A form on another website can post to us without asking the browser first;
-// JSON cannot. CORS_ORIGINS, when set, also limits which sites may ask.
-const fromElsewhere = (req) => {
-  const allowed = (process.env.CORS_ORIGINS || "").split(",").filter(Boolean);
-  const origin = req.get("origin");
-  return Boolean(origin) && allowed.length > 0 && !allowed.includes("*") && !allowed.includes(origin);
 };
 
 exports.postQuestion = async (req, res) => {
