@@ -4,32 +4,40 @@
 //   npm run user -- list
 import { createInterface } from "node:readline";
 import { createRequire } from "node:module";
+import { Writable } from "node:stream";
 
-const { setUser, removeUser, listUsers } = createRequire(import.meta.url)("../services/auth.js");
+const { setUser, removeUser, listUsers, MIN_PASSWORD } = createRequire(import.meta.url)("../services/auth.js");
 const [action, email] = process.argv.slice(2);
 
-// Typed without showing it.
-const readPasswords = async () => {
-  const lines = createInterface({ input: process.stdin, output: process.stdout, terminal: process.stdin.isTTY });
-  lines._writeToOutput = () => {};
+// Typed without showing it. The reader draws into nothing: on the screen it would
+// wipe the question whenever the window changes size or a letter is deleted.
+const readPassword = async () => {
+  const nowhere = new Writable({ write: (_text, _encoding, done) => done() });
+  const lines = createInterface({ input: process.stdin, output: nowhere, terminal: process.stdin.isTTY });
   const answers = lines[Symbol.asyncIterator]();
   const ask = async (label) => {
     process.stdout.write(label);
-    const { value = "" } = await answers.next();
+    const { value, done } = await answers.next();
     process.stdout.write("\n");
+    if (done) throw new Error("Stopped. Nothing was saved.");
     return value;
   };
-  const password = await ask("Password (at least 12 characters, not shown): ");
-  const again = await ask("Again: ");
+  let password;
+  while (!password) {
+    const typed = await ask(`Password (at least ${MIN_PASSWORD} characters, not shown): `);
+    if (typed.length < MIN_PASSWORD) console.log("Too short. Try again.");
+    else if ((await ask("Same password again: ")) !== typed) console.log("The two passwords differ. Try again.");
+    else password = typed;
+  }
   lines.close();
-  if (again !== password) throw new Error("The two passwords differ.");
   return password;
 };
 
 try {
   if (action === "add" && email) {
-    const password = await readPasswords();
+    const password = await readPassword();
     console.log(`Saved: ${await setUser(email, password)}`);
+    console.log("Now log in on the app's login page, in the browser.");
   } else if (action === "remove" && email) {
     console.log(removeUser(email) ? `Removed: ${email}` : `No account: ${email}`);
   } else if (action === "list") {

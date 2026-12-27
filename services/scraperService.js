@@ -5,9 +5,7 @@ const cheerio = require("cheerio");
 
 const scrapeWebsite = async (url) => {
   try {
-    console.log("Starting scrape process for URL:", url);
-
-    const response = await axios.get(url);
+    const response = await axios.get(url, { timeout: 15000 });
     const html = response.data;
     const $ = cheerio.load(html);
 
@@ -17,7 +15,7 @@ const scrapeWebsite = async (url) => {
 
     return extractedData;
   } catch (error) {
-    console.error("Error in scrapeWebsite function:", error);
+    // The caller writes one line about it.
     throw error;
   }
 };

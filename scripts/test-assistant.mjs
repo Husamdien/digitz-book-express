@@ -106,6 +106,13 @@ await test("search by words and root", () => {
   assert.ok(quran.searchRoot("صبر").total > 50);
   assert.ok(quran.searchRoot("ص ب ر").total > 50);
   assert.ok(quran.searchWords("الصبر").total > 0);
+  // Everyday spelling, which the text writes in another way.
+  for (const typed of ["الكتاب", "الليل", "يا أيها الناس", "أقيموا الصلاة", "الحياة الدنيا", "الشيطان", "البقرة"]) {
+    assert.ok(quran.searchWords(typed).total > 0, typed);
+  }
+  assert.equal(quran.searchWords("ثلاجة").total, 0);
+  // Not إلىٰ موسىٰ.
+  assert.equal(quran.searchWords("يا موسى").total, 24);
   assert.ok(quran.searchRoot("zzz").error);
 });
 

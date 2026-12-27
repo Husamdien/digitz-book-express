@@ -4,7 +4,8 @@
 // letters to search and compare. It is never saved, sent or shown as the text.
 const displayed = require("../../storage/deliverables/quranModel.json");
 const plain = require("../../storage/resources/allSurasDataRaw.json");
-const roots = require("../../storage/deliverables/roots.json");
+const { entries: roots, rootOf } = require("../roots");
+const { lettersOf, textPattern } = require("./spelling");
 const suraFiles = require("../../storage/resources/quranIndex.json");
 
 const MAX_VERSES = 20;
@@ -33,7 +34,6 @@ const verses = plain.map((verse, i) => {
     ref: `${verse.suraNumber}:${verse.verseNumber}`,
     sura: verse.sura,
     text: displayed[i].verseText,
-    spelled: ` ${spell(verse.verseText)} `,
   };
   byRef.set(item.ref, item);
   return item;
@@ -132,16 +132,30 @@ const getVerses = (refs) => {
 };
 
 const searchWords = (query) => {
-  const wanted = spell(query).trim().slice(0, 100);
-  if (wanted.length < 2) return { error: "The query needs at least two Arabic letters." };
-  return report(verses.filter((v) => v.spelled.includes(wanted)));
+  const typed = lettersOf(query).slice(0, 100).trim();
+  if (typed.length < 2) return { error: "The query needs at least two Arabic letters." };
+  // As typed; then الزنى for الزنا; then without the article, بقرة for البقرة.
+  const ways = [typed];
+  if (!typed.includes(" ")) {
+    ways.push(typed.replace(/ا$/, "ى"));
+    const bare = typed.replace(/^[وف]?(?:[بك]?ال|لل)/, "");
+    if (bare.length > 2) ways.push(bare);
+  }
+  for (const way of new Set(ways)) {
+    const pattern = textPattern(way);
+    const found = verses.filter((v) => pattern.test(v.text));
+    if (found.length) return { ...(way !== typed && { searched: way }), ...report(found) };
+  }
+  return {
+    ...report([]),
+    note: "Nothing in this spelling. Try search_root before saying that the Quran does not have it.",
+  };
 };
 
 const searchRoot = (root) => {
   const entry = roots.find((item) => spell(item.root) === spell(root).replace(/[\s-]/g, ""));
   if (!entry) return { error: "This root is not in our data." };
-  const forms = new Set(entry.words.split(" ").map(spell));
-  const found = verses.filter((v) => v.spelled.split(" ").some((word) => forms.has(word)));
+  const found = verses.filter((v) => v.text.split(/\s+/).some((word) => rootOf(word) === entry.root));
   return { root: entry.root, ...report(found) };
 };
 
