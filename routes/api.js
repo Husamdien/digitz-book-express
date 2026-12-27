@@ -7,6 +7,7 @@ const {
   getSuraDetails,
   getScraper,
   getRoots,
+  getMaqayis,
 } = require("../controllers/QuranController");
 //
 router.get("/api/quran-model", getQuranModel);
@@ -15,5 +16,6 @@ router.get("/api/with-tashkeel", getWithTashkeel);
 router.get("/api/view/sura-details/:fileName", getSuraDetails);
 router.get(`/api/scrape/:word`, getScraper);
 router.get("/api/roots", getRoots);
+router.get("/api/maqayis/:root", getMaqayis);
 
 module.exports = router;

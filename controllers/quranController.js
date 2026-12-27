@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const gloablDir = process.cwd();
 const scrapeWebsite = require("../services/scraperService");
+const { findEntry } = require("../services/maqayisService");
 
 exports.getQuranModel = (req, res) => {
   res.sendFile("./storage/deliverables/quranModel.json", { root: gloablDir });
@@ -28,6 +29,11 @@ exports.getSuraDetails = (req, res) => {
 //Changelog
 exports.getRoots = (req, res) => {
   res.sendFile("./storage/deliverables/roots.json", { root: gloablDir });
+};
+
+// null when Ibn Faris has no entry for the root.
+exports.getMaqayis = (req, res) => {
+  res.json(findEntry(req.params.root));
 };
 
 exports.getScraper = async (req, res) => {
