@@ -165,6 +165,11 @@ exports.createGuard = ({ locale = "ar", allowedUrls = new Set() } = {}) => {
         return pair ? result : `${open}${result}${close}`;
       },
     );
+    // [6:12, 6:54]: a list in one pair of brackets, which would read as [[[.
+    text = text.replace(
+      /\[{1,2}((?:\[\[[^\[\]]+\]\][\s،,؛;و]*(?:and\s+)?){2,})\]{1,2}/g,
+      (all, list) => `(${list.trim()})`,
+    );
     // References by name: (البقرة: 255).
     text = text.replace(
       new RegExp(`[\\[(](?:سورة\\s+)?([\\u0621-\\u0652 ]{1,20}?)\\s*[:،]\\s*(?:الآية\\s+|آية\\s+)?(${D}{1,3})(?:\\s*[-–]\\s*(${D}{1,3}))?[\\])]`, "g"),

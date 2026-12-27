@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -36,6 +39,14 @@ await test("references: valid kept, impossible removed", () => {
   assert.deepEqual(result.refs, ["2:255", "16:8-10"]);
   assert.equal(result.removed, 2);
   assert.doesNotMatch(result.text, /200:1|2:999/);
+});
+
+await test("references: a list in one pair of brackets", () => {
+  const list = check("Allah prescribed mercy [6:12, 6:54], and [6:154, 7:52, 7:203].", { locale: "en" });
+  assert.equal(list.text, "Allah prescribed mercy ([[6:12]], [[6:54]]), and ([[6:154]], [[7:52]], [[7:203]]).");
+  assert.equal(check("[[6:12]], [[6:54]]").text, "[[6:12]], [[6:54]]");
+  assert.equal(check("[[6:12, 6:54]]").text, "([[6:12]], [[6:54]])");
+  assert.equal(check("[[[6:12]], [[6:54]]]").text, "([[6:12]], [[6:54]])");
 });
 
 await test("references: by sura name and Arabic digits", () => {
@@ -187,13 +198,23 @@ const fake = createServer((req, res) => {
 });
 await new Promise((done) => fake.listen(0, "127.0.0.1", done));
 
+// A made-up account in a temporary file, never the real users.json.
+const folder = mkdtempSync(join(tmpdir(), "rusul-test-"));
+process.env.USERS_FILE = join(folder, "users.json");
+const auth = require("../services/auth.js");
+await auth.setUser("reader@example.org", "a password for tests");
+const headers = {
+  "Content-Type": "application/json",
+  Authorization: `Bearer ${auth.tokenFor("reader@example.org")}`,
+};
+
 const servers = [];
 let port = 3900 + Math.floor(Math.random() * 90);
 const startApi = async (env) => {
   port += 1;
   const child = spawn("node", ["app.js"], {
     cwd: root,
-    env: { PATH: process.env.PATH, PORT: String(port), ...env },
+    env: { PATH: process.env.PATH, PORT: String(port), USERS_FILE: process.env.USERS_FILE, ...env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   servers.push(child);
@@ -210,7 +231,7 @@ const startApi = async (env) => {
   const ask = async (content, extra = {}) => {
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({ messages: [{ role: "user", content }], ...extra }),
     });
     const raw = await response.text();
@@ -254,6 +275,18 @@ try {
   });
 
   const api = await startApi(base);
+
+  await test("without a login: refused, and nobody is called", async () => {
+    reset();
+    const response = await fetch(api.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }),
+    });
+    assert.equal(response.status, 401);
+    assert.equal((await response.json()).error, "login_required");
+    assert.equal(seen.length, 0);
+  });
 
   await test("normal answer, streamed, with the prompt and the key", async () => {
     reset(say("انظر ", "[2:45]\nثم تأمل."));
@@ -367,7 +400,7 @@ try {
     reset();
     const response = await fetch(api.url, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: { ...headers, "Content-Type": "application/x-www-form-urlencoded" },
       body: "messages[0][role]=user&messages[0][content]=hi",
     });
     assert.equal(response.status, 415);
@@ -375,7 +408,7 @@ try {
     const strict = await startApi({ ...base, CORS_ORIGINS: "https://rusul.example" });
     const other = await fetch(strict.url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: "https://elsewhere.example" },
+      headers: { ...headers, Origin: "https://elsewhere.example" },
       body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }),
     });
     assert.equal(other.status, 403);
@@ -394,6 +427,7 @@ try {
   servers.forEach((child) => child.kill());
   fake.closeAllConnections();
   fake.close();
+  rmSync(folder, { recursive: true });
 }
 
 console.log(`${passed} passed, ${failed.length} failed`);

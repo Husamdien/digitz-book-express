@@ -1,6 +1,10 @@
 # Ignore environment variables
 .env
 
+# Accounts (password hashes), made with: npm run user
+users.json
+users.json.new
+
 # Ignore deployment scripts
 deploy.sh
 

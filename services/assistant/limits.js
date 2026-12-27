@@ -2,7 +2,7 @@
 // are not shared between several server processes.
 const HOUR = 60 * 60 * 1000;
 
-const readers = new Map(); // address -> times of the last hour
+const readers = new Map(); // email -> times of the last hour
 let day = "";
 let today = 0;
 
