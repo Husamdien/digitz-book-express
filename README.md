@@ -4,7 +4,6 @@
 The Digitz Books API is a RESTful API designed to provide access to various Quran-related resources. It allows users to retrieve Quran models, scrape websites to get meaning of specific words, and get details about specific Suras and the entire Quran.
 
 ## Features
-- Create files for the API.
 - Retrieve the Quran model. This includes all the verses with their metadata.
 - Get the Quran index with details about each Sura.
 - Access Quran text with Tashkeel.
@@ -13,33 +12,25 @@ The Digitz Books API is a RESTful API designed to provide access to various Qura
 
 ## API Endpoints
 
-### 1. Create Files
-- **POST** `/services/create`
-  - **Summary**: Create files
-  - **Description**: Creates files for the API.
-  - **Responses**:
-    - `201`: Files created successfully.
-    - `500`: Error during file creation.
-
-### 2. Get Quran Model
+### 1. Get Quran Model
 - **GET** `/api/quran-model`
   - **Summary**: Get Quran model
   - **Responses**:
     - `200`: Successful response.
 
-### 3. Get Quran Index
+### 2. Get Quran Index
 - **GET** `/api/quran-index`
   - **Summary**: Get Quran index
   - **Responses**:
     - `200`: Successful response.
 
-### 4. Get Quran with Tashkeel
+### 3. Get Quran with Tashkeel
 - **GET** `/api/with-tashkeel`
   - **Summary**: Get Quran with Tashkeel
   - **Responses**:
     - `200`: Successful response.
 
-### 5. Get Sura Details
+### 4. Get Sura Details
 - **GET** `/api/view/sura-details/{fileName}`
   - **Summary**: Get details of a specific Sura
   - **Parameters**:
@@ -47,7 +38,7 @@ The Digitz Books API is a RESTful API designed to provide access to various Qura
   - **Responses**:
     - `200`: Successful response.
 
-### 6. Scrape a Word
+### 5. Scrape a Word
 - **GET** `/api/scrape/{word}`
   - **Summary**: Scrape a website that contains the meaning of a word from the Quran
   - **Parameters**:

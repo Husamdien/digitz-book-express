@@ -28,8 +28,13 @@ Reading is open. `POST /api/assistant` needs a login; there is no sign-up.
 - Accounts are in `users.json`, git-ignored, with hashed passwords. A new
   password ends the old logins. Tests: `npm test`.
 - On the server, set `USERS_FILE` in `.env` to a path outside this folder.
-  `deploy.sh` packs the whole folder, so a local `users.json` or `.env` would
-  overwrite the server's.
+  `deploy.sh` leaves `.env` and `users.json` out, so ours never land on the server's.
+
+## The data files
+
+The API only reads them.
+`services/fileService.js` holds the code that once made them. Do not run it on the data in use:
+it would write the text of the Quran anew.
 
 ## Reports (the button تزكية)
 

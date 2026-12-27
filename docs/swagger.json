@@ -5,20 +5,6 @@
         "version": "1.0.0"
     },
     "paths": {
-        "/services/create": {
-            "post": {
-                "summary": "Create files",
-                "description": "Creates files for the API. - This will take a FEW MINUTES",
-                "responses": {
-                    "201": {
-                        "description": "Files created successfully."
-                    },
-                    "500": {
-                        "description": "Error during file creation."
-                    }
-                }
-            }
-        },
         "/api/quran-model": {
             "get": {
                 "summary": "Get Quran model",

@@ -1,6 +1,5 @@
 const express = require("express");
 const apiRoutes = require("./routes/api");
-const serviceRoutes = require("./routes/services");
 const swaggerUi = require("swagger-ui-express");
 const swaggerDocument = require("./docs/swagger.json");
 const cors = require("cors");
@@ -21,7 +20,6 @@ app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 // Add logging to see which routes are being registered
 console.log("Registering routes...");
 app.use("/", apiRoutes);
-app.use("/", serviceRoutes);
 
 app.use((req, res) => {
   console.log(`404: ${req.method} ${req.url}`);
