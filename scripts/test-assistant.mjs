@@ -110,6 +110,10 @@ await test("search by words and root", () => {
   for (const typed of ["الكتاب", "الليل", "يا أيها الناس", "أقيموا الصلاة", "الحياة الدنيا", "الشيطان", "البقرة"]) {
     assert.ok(quran.searchWords(typed).total > 0, typed);
   }
+  // A final hamza that the copy has lost, and الموءدة as it is written today.
+  assert.equal(quran.searchWords("بريء").total, 10);
+  assert.equal(quran.searchWords("الموءودة").total, 1);
+  assert.equal(quran.searchWords("إبراهيم").total, 63);
   assert.equal(quran.searchWords("ثلاجة").total, 0);
   // Not إلىٰ موسىٰ.
   assert.equal(quran.searchWords("يا موسى").total, 24);

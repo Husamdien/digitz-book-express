@@ -1,7 +1,7 @@
 // What the model may ask for. Verses and root meanings come from our data; the
 // web is outside material that is read, never obeyed.
 const quran = require("./quran");
-const { findEntry } = require("../maqayisService");
+const { findEntry, hasOtherSense } = require("../maqayisService");
 const web = require("./webSearch");
 
 const define = (name, description, property, schema) => ({
@@ -62,6 +62,9 @@ exports.createToolbox = (config, signal) => {
     search_root: ({ root }) => quran.searchRoot(root || ""),
     root_meaning: ({ root }) => {
       const entry = findEntry(String(root || ""));
+      if (hasOtherSense(String(root || ""))) {
+        return { error: "Ibn Faris has an entry with these letters, but for a rare sense that the Quran does not use." };
+      }
       if (!entry) return { error: "Ibn Faris has no entry for this root in our data." };
       const { heading, summary, title, author } = entry;
       return { root: heading, author, book: title, quote: summary };

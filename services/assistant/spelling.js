@@ -16,7 +16,15 @@ const ENDING = /^(?:ة|ك|كم|كما|كن|ه|ها|هم|هما|هن|ني|نا)$/
 const letterClass = (char) =>
   `[${[...new Set(char + SAME.filter((group) => group.includes(char)).join(""))].join("")}]`;
 
-const wordPattern = (word) =>
+// Of بَرِيءٌ and النَّسِيءُ the copy we search has only بَرِيٌ and النَّسِيُ: one vowel is left of
+// the hamza. Only for words that end so.
+const wordPattern = (word) => {
+  const written = writtenPattern(word);
+  if (!/.يء$/.test(word)) return written;
+  return `(?:${written}|${writtenPattern(word.slice(0, -2))}[يى][\u064B-\u0650](?=\\s|$))`;
+};
+
+const writtenPattern = (word) =>
   [...word]
     .map((char, i, chars) => {
       const after = word.slice(i + 1);
@@ -32,6 +40,10 @@ const wordPattern = (word) =>
       }
       if (char === "ل" && chars[i - 1] === "ل" && chars[i - 2] === "ا" && /^[ياذ]/.test(after)) letter += "?";
       if (char === "و" && chars[i - 1] === "و") letter += "?";
+      // الموءودة is الموءدة there. Not at the end of a verb: جاءوك is not جاءك.
+      if (char === "و" && chars[i - 1] === "ء" && chars[i - 2] === "و" && /^[^ا]/.test(after)) letter += "?";
+      // إبراهيم is إِبْرَٰهِمَ in the second sura, without ي.
+      if (char === "ي" && after === "م" && /[إا]برا?ه$/.test(word.slice(0, i))) letter += "?";
       // The copy we search lacks some hamzas; a letter beside it has two vowels.
       if (i > 0 && HAMZAS.includes(char)) {
         letter = `(?:${letter}|${TWO_VOWELS}|(?=[ء-ي]${TWO_VOWELS}))`;

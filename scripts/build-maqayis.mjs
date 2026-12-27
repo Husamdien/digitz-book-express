@@ -98,7 +98,12 @@ for (const item of complete) {
 }
 
 // Checked by hand: the entry speaks of this root under another spelling.
-const ALIASES = { قرأ: "قري", درأ: "درى", ظمأ: "ظما", سدي: "سدو", نيل: "نول", خطأ: "خطوأ", ربو: "ربى" }
+// Many roots with a hamza stand at the end of the entry without it: "وإذا همز…".
+const ALIASES = {
+  قرأ: "قري", درأ: "درى", ظمأ: "ظما", سدي: "سدو", نيل: "نول", خطأ: "خطوأ", ربو: "ربى", يدي: "يد",
+  نوأ: "نوى", فيأ: "فأ", وكأ: "وكا", طفأ: "طفو", قثأ: "قثا", ضهأ: "ضهي", صبأ: "صبى", فتأ: "فتى", نسأ: "نسي",
+  ردأ: "ردى", جفأ: "جفو", ملأ: "ملي",
+}
 
 // Particles share letters with a root but not its meaning (بلى, بلي).
 const PARTICLES = ["إلى", "ألا", "إلا", "على", "بلى", "حتى", "كلا", "سوى"]
@@ -153,6 +158,7 @@ writeFileSync(
   storage("resources/maqayis.json"),
   JSON.stringify({
     ...book,
+    otherSense: OTHER_SENSE,
     roots: Object.fromEntries(Object.entries(roots).filter(([a, b]) => a !== b)),
     entries: Object.fromEntries(complete.toReversed().map((item) => [item.root, item.lines.join("\n")]).toReversed()),
   }, null, 1) + "\n",

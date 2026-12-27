@@ -2,7 +2,7 @@ require("dotenv").config();
 
 const gloablDir = process.cwd();
 const scrapeWebsite = require("../services/scraperService");
-const { findEntry } = require("../services/maqayisService");
+const { findEntry, hasOtherSense } = require("../services/maqayisService");
 
 exports.getQuranModel = (req, res) => {
   res.sendFile("./storage/deliverables/quranModel.json", { root: gloablDir });
@@ -33,7 +33,8 @@ exports.getRoots = (req, res) => {
 
 // null when Ibn Faris has no entry for the root.
 exports.getMaqayis = (req, res) => {
-  res.json(findEntry(req.params.root));
+  const { root } = req.params;
+  res.json(findEntry(root) || (hasOtherSense(root) ? { root, otherSense: true } : null));
 };
 
 // What the dictionary site answered. Its entries hardly change, and it is not
