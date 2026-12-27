@@ -33,8 +33,8 @@ exports.getConfig = () => {
   };
 };
 
-const KINDS = { fault: { name: "خطأ", label: "bug" }, wish: { name: "اقتراح", label: "enhancement" } };
-exports.isKind = (kind) => Object.hasOwn(KINDS, kind);
+// Fault or wish: the reader need not decide. Who works on it adds "bug" or "enhancement".
+const LABEL = "user report";
 
 const TITLE_LENGTH = 70;
 const NOTHING = "\u200B"; // takes no room, and parts @ and # from what follows
@@ -92,14 +92,13 @@ exports.keepImage = (data, { imagesDir, imagesMaxMb }) => {
 exports.imageUrl = (name, { publicUrl }) => `${publicUrl}/api/reports/images/${name}`;
 
 // `about`: [name, value] lines, as the form showed them to the reader.
-exports.toIssue = ({ kind, text, about = [], picture = "" }) => {
-  const { name, label } = KINDS[kind];
+exports.toIssue = ({ text, about = [], picture = "" }) => {
   const first = oneLine(text).replace(/[@#]/g, `$&${NOTHING}`);
   const letters = [...first];
   const start = letters.length > TITLE_LENGTH ? `${letters.slice(0, TITLE_LENGTH).join("").trim()}…` : first;
   return {
-    title: `${name}: ${start}`,
-    labels: [label],
+    title: start,
+    labels: [LABEL],
     body: [
       quoted(text),
       about.map(([key, value]) => `- ${asWords(oneLine(key))}: ${asWords(oneLine(value))}`).join("\n"),

@@ -1,6 +1,6 @@
 // POST /api/reports: a fault or a wish, from someone with an account, becomes an issue.
 // What was written is never logged.
-const { getConfig, isKind, toIssue, createIssue, takesImages, isJpeg, imageFile, imageUrl, isWaiting, keepImage, publishImage, withdrawImage } = require("../services/reports");
+const { getConfig, toIssue, createIssue, takesImages, isJpeg, imageFile, imageUrl, isWaiting, keepImage, publishImage, withdrawImage } = require("../services/reports");
 const { canTranscribe } = require("../services/transcribe");
 const { createLimit } = require("../services/assistant/limits");
 const { fromElsewhere } = require("../services/requestOrigin");
@@ -65,11 +65,11 @@ const once = (key, make) => {
   return sent.get(key);
 };
 
-const send = async ({ kind, text, about, image, reader }, config) => {
+const send = async ({ text, about, image, reader }, config) => {
   const hasPicture = Boolean(image && takesImages(config));
   if (hasPicture) publishImage(image, config); // GitHub fetches it at once
   try {
-    return await createIssue(toIssue({ kind, text, about, picture: hasPicture ? imageUrl(image, config) : "" }), config);
+    return await createIssue(toIssue({ text, about, picture: hasPicture ? imageUrl(image, config) : "" }), config);
   } catch (error) {
     // After a silence the issue may stand there, and show its picture.
     if (error.name !== "TimeoutError") {
@@ -86,9 +86,9 @@ exports.postReport = async (req, res) => {
   const config = getConfig();
   if (!config.token) return res.status(503).json({ error: "not_connected" });
 
-  const { kind, text, image, mark } = req.body || {};
+  const { text, image, mark } = req.body || {};
   const about = readAbout(req.body?.about);
-  const isRight = isKind(kind) && typeof text === "string" && text.trim() && about && (mark === undefined || MARK.test(String(mark)));
+  const isRight = typeof text === "string" && text.trim() && about && (mark === undefined || MARK.test(String(mark)));
   if (!isRight) return res.status(400).json({ error: "bad_request" });
   if (text.trim().length > MAX_TEXT) return res.status(400).json({ error: "too_long", limit: MAX_TEXT });
 
@@ -100,7 +100,7 @@ exports.postReport = async (req, res) => {
     }
   }
   try {
-    res.status(201).json(await once(key, () => send({ kind, text: text.trim(), about, image, reader: req.userEmail }, config)));
+    res.status(201).json(await once(key, () => send({ text: text.trim(), about, image, reader: req.userEmail }, config)));
   } catch (error) {
     // The status only: never the token, nor what the reader wrote.
     console.error("Report failed:", error.name, error.status || "");

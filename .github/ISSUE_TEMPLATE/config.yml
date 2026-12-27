@@ -1,0 +1,6 @@
+# One inbox for both repositories.
+blank_issues_enabled: false
+contact_links:
+  - name: "تزكية / Report or wish"
+    url: https://github.com/kaisbitar/digitz-book/issues/new/choose
+    about: "All reports are kept in the repository of the app."

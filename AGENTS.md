@@ -38,7 +38,9 @@ it would write the text of the Quran anew.
 
 ## Reports (the button تزكية)
 
-`POST /api/reports` turns a fault or a wish into an issue on GitHub. It needs a login.
+`POST /api/reports` turns a fault or a wish into an issue of `digitz-book`, with the label
+`user report`. It needs a login. All reports, also those about the API, are worked on there:
+`docs/ISSUE-LOOP.md` in the app.
 Without a token it answers `not_connected`, and the app says so.
 
 - The owner of the repository makes the token: GitHub, Settings, Developer settings,

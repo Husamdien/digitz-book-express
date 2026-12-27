@@ -94,7 +94,7 @@ const start = async (extra = {}) => {
     },
   };
 };
-const report = { kind: "fault", text: "زر الرجوع لا يعمل", about: [["الصفحة", "/sura/2/255"]] };
+const report = { text: "زر الرجوع لا يعمل", about: [["الصفحة", "/sura/2/255"]] };
 
 try {
   const off = await start();
@@ -115,16 +115,16 @@ try {
   assert.deepEqual(await api.send(report), { status: 201, number: 7, url: "https://github.example/issues/7" });
   const [{ url, method, authorization, body }] = seen;
   assert.deepEqual([url, method, authorization], ["/repos/owner/name/issues", "POST", "Bearer secret-for-tests"]);
-  assert.equal(body.title, "خطأ: زر الرجوع لا يعمل");
-  assert.deepEqual(body.labels, ["bug"]);
+  assert.equal(body.title, "زر الرجوع لا يعمل");
+  assert.deepEqual(body.labels, ["user report"]);
+  // An app from before still says which kind it is: that changes nothing.
+  assert.deepEqual(toIssue({ kind: "wish", text: "x" }), toIssue({ text: "x" }));
   assert.match(body.body, /زر الرجوع لا يعمل[^]*\/sura\/2\/255/);
   assert.ok(!JSON.stringify(body).includes("reader"));
 
   // What is not a report goes nowhere.
   for (const wrong of [
     {},
-    { ...report, kind: "other" },
-    { ...report, kind: "constructor" },
     { ...report, text: "  " },
     { ...report, text: 5 },
     { ...report, about: "x" },
@@ -133,23 +133,22 @@ try {
     { ...report, about: [["a", "b".repeat(301)]] },
   ]) assert.equal((await api.send(wrong)).status, 400, JSON.stringify(wrong));
   assert.equal((await api.send({ ...report, text: "ا".repeat(2001) })).error, "too_long");
-  assert.equal((await api.send("kind=fault", { "Content-Type": "application/x-www-form-urlencoded" })).status, 415);
+  assert.equal((await api.send("text=a", { "Content-Type": "application/x-www-form-urlencoded" })).status, 415);
   assert.equal(seen.length, 1);
 
   // The words of a reader stay words.
   const { title, body: text } = toIssue({
-    kind: "wish",
     text: "@kaisbitar see #12 ![x](https://a.example/p.png) <img src=x> [l](u)\n# head\n`code` ~~~ owner/name#3",
     about: [["الصفحة\n# x", "/a@b"]],
   });
   // GitHub shows a title as plain text; only names and numbers could do something there.
   assert.doesNotMatch(title, /@\w|#\d/);
-  const tricks = toIssue({ kind: "wish", text: "www.evil.example GH-1 1234567890abcdef\r\r- a: b\r\n1. x\n---" }).body.split("\n\n")[0];
+  const tricks = toIssue({ text: "www.evil.example GH-1 1234567890abcdef\r\r- a: b\r\n1. x\n---" }).body.split("\n\n")[0];
   assert.doesNotMatch(tricks, /www\.|GH-\d|[0-9a-f]{7}|\r|^> (-|\d\.)/m);
   assert.ok(tricks.split("\n").every((line) => line.startsWith("> ")));
   assert.doesNotMatch(text, /@\w|#\d|<img|(^|[^\\])!\[|[^\\]\]\(|:\/\/|^# /m);
   assert.ok(text.split("\n\n")[0].split("\n").every((line) => line.startsWith("> ")));
-  assert.equal([...toIssue({ kind: "wish", text: "ا".repeat(300) }).title].length, "اقتراح: ".length + 71);
+  assert.equal([...toIssue({ text: "ا".repeat(300) }).title].length, 71);
 
   // GitHub does not take it, or says nothing: the reader hears so, the log no secret.
   reply = (res) => res.writeHead(401).end("{}");
