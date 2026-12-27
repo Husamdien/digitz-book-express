@@ -114,3 +114,20 @@ Not in the table: `gemma-4-26b-a4b` (dearer than the 31B at 0.25 / 0.50, one ope
 20. https://melious.ai/docs/reference/chat-completions
 
 Licences in the table were read from the Hugging Face repo metadata (`https://huggingface.co/api/models/{repo}`, repo links in [3]) unless marked "Melious page".
+
+## Dictation: which speech model (checked 26 December 2026)
+
+Melious offers three, all Whisper (its public model list). None was tried with a key yet.
+
+| Model | Price per minute | Word errors in Arabic, average of six test sets |
+|---|---|---|
+| **whisper-large-v3** (ours) | EUR 0.003 | 36.9% |
+| whisper-large-v3-turbo (fallback) | EUR 0.001 | 40.1% |
+| faster-whisper-large-v3 | EUR 0.009 | the same model as the first, by its source |
+
+- Errors: [Open Universal Arabic ASR Leaderboard](https://huggingface.co/spaces/elmresearchcenter/open_universal_arabic_asr_leaderboard). Better Arabic models exist, but not at this provider.
+- Dialect is harder: Jordanian 39.7%, Palestinian 50.2% ([Casablanca](https://arxiv.org/html/2410.04527v1)). No figures for Iraqi were found. So the text always goes into the field first, for the reader to correct.
+- Whisper makes up sentences when nobody speaks ([study](https://arxiv.org/html/2501.11378)). The app does not send a silent recording.
+- Language: `ar` in the Arabic interface, else not set. Never `en`: it would translate Arabic speech.
+- The key needs the scope `inference.audio` ([docs](https://melious.ai/docs/concepts/authentication)). Scopes of an existing key cannot be changed: make a new one if it is missing.
+- What Whisper writes is never Quran text.

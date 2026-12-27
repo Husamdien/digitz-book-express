@@ -31,6 +31,26 @@ Reading is open. `POST /api/assistant` needs a login; there is no sign-up.
   `deploy.sh` packs the whole folder, so a local `users.json` or `.env` would
   overwrite the server's.
 
+## Reports (the button تزكية)
+
+`POST /api/reports` turns a fault or a wish into an issue on GitHub. It needs a login.
+Without a token it answers `not_connected`, and the app says so.
+
+- The owner of the repository makes the token: GitHub, Settings, Developer settings,
+  Fine-grained tokens. Resource owner: the owner. Repository access: only `digitz-book`.
+  Permission: **Issues, read and write**, nothing else. A guest cannot make it.
+- It goes into `.env` on the server as `GITHUB_ISSUES_TOKEN`, then restart. Never into the
+  app, a commit or a chat. It expires: note the date.
+- The repository is public. An issue never names the writer. The words of the reader are
+  escaped (`services/reports.js`): no @name, #number, picture or link works in them.
+- Pictures of the screen: GitHub takes none through its API. With `REPORTS_IMAGES_DIR` (a
+  folder outside this one) and `PUBLIC_API_URL` they stay on our server under a name that
+  cannot be guessed, open to all, and the issue shows them. To take one back, delete the file;
+  GitHub may keep a copy for a while. A
+  picture that no report used is deleted after an hour and was never open to anyone. Without both settings the app offers no pictures.
+- Dictation: `POST /api/transcribe`, `services/transcribe.js`, `docs/MODEL-ADVICE.md`.
+- `npm test` uses a fake GitHub. It never makes a real issue.
+
 ## Roots
 
 `storage/deliverables/roots.json` says which root each word of the Quran has. It

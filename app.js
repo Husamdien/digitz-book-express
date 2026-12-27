@@ -32,7 +32,7 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   console.error("Error:", err.message);
   if (res.headersSent) return next(err);
-  res.status(err.status || 500).json({ error: err.status === 400 ? "bad_request" : "server_error" });
+  res.status(err.status || 500).json({ error: { 400: "bad_request", 413: "too_large" }[err.status] || "server_error" });
 });
 
 app.listen(PORT, () => {

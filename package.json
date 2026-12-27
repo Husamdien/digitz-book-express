@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node scripts/check-roots.mjs && node scripts/test-auth.mjs && node scripts/test-assistant.mjs",
+    "test": "node scripts/check-roots.mjs && node scripts/test-auth.mjs && node scripts/test-assistant.mjs && node scripts/test-reports.mjs",
     "check:roots": "node scripts/check-roots.mjs",
     "user": "node scripts/user.mjs",
     "start": "node app.js",
