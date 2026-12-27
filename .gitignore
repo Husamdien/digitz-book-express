@@ -21,3 +21,5 @@ Thumbs.db
 # Ignore IDE specific files
 .vscode/
 .idea/
+# Answers of the test questions
+test-answers.md
